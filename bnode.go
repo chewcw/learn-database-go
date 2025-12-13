@@ -55,48 +55,49 @@ func (node BNode) setHeaders(btype, nkeys uint16) {
 
 // getPtr returns the pointer for the child at index idx
 func (node BNode) getPtr(idx uint16) uint64 {
-	if idx > node.nkeys() {
+	if idx >= node.nkeys() {
 		panic("index out of bounds")
 	}
 
-	start := HEADER_SIZE + 8*idx
+	start := HEADER_SIZE + CHILD_POINTER_SIZE*idx
 	return binary.LittleEndian.Uint64(node[start:])
 }
 
 // setPtr sets the pointer for the child at index idx
 func (node BNode) setPtr(idx uint16, ptr uint64) {
-	if idx > node.nkeys() {
+	if idx >= node.nkeys() {
 		panic("index out of bounds")
 	}
 
-	start := HEADER_SIZE + 8*idx
+	start := HEADER_SIZE + CHILD_POINTER_SIZE*idx
 	binary.LittleEndian.PutUint64(node[start:], ptr)
 }
 
-// offsetPos returns the position of the offset for the key-value pair at index idx
+// offsetPos returns the position of the offset for the key-value pair at idx
+// (1-based index)
 func (node BNode) offsetPos(idx uint16) uint16 {
-	if idx > node.nkeys() {
+	if idx >= node.nkeys() {
 		panic("index out of bounds")
 	}
 	if idx == 0 {
 		return 0
 	}
-	return HEADER_SIZE + CHILD_POINTER_SIZE*node.nkeys() + KV_OFFSET_SIZE*(idx-1)
+	return HEADER_SIZE + CHILD_POINTER_SIZE*node.nkeys() + KV_OFFSET_SIZE*idx
 }
 
-// getOffset returns the offset value for the key-value pair at index idx
+// getOffset returns the offset value for the key-value pair at idx
 func (node BNode) getOffset(idx uint16) uint16 {
 	kvPos := node.offsetPos(idx)
 	return binary.LittleEndian.Uint16(node[kvPos:])
 }
 
-// setOffset sets the offset value for the key-value pair at index idx
+// setOffset sets the offset value for the key-value pair at idx
 func (node BNode) setOffset(idx uint16, offset uint16) {
-	kvPos := node.offsetPos(idx)
-	binary.LittleEndian.PutUint16(node[kvPos:], offset)
+	kvOffsetPos := node.offsetPos(idx)
+	binary.LittleEndian.PutUint16(node[kvOffsetPos:], offset)
 }
 
-// kvPos returns the position of the key-value pair at index idx
+// kvPos returns the absolute position of the key-value pair at idx
 func (node BNode) kvPos(idx uint16) uint16 {
 	if idx >= node.nkeys() {
 		panic("index out of bounds")
@@ -104,6 +105,7 @@ func (node BNode) kvPos(idx uint16) uint16 {
 	return HEADER_SIZE + CHILD_POINTER_SIZE*node.nkeys() + KV_OFFSET_SIZE*node.nkeys() + node.getOffset(idx)
 }
 
+// getKey returns the key for the key-value pair at idx
 func (node BNode) getKey(idx uint16) []byte {
 	if idx >= node.nkeys() {
 		panic("index out of bounds")
@@ -113,6 +115,7 @@ func (node BNode) getKey(idx uint16) []byte {
 	return node[kvPos+KV_HEADER_SIZE : kvPos+KV_HEADER_SIZE+keyLen]
 }
 
+// getValue returns the value for the key-value pair at idx
 func (node BNode) getValue(idx uint16) []byte {
 	if idx >= node.nkeys() {
 		panic("index out of bounds")
